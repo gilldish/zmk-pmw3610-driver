@@ -85,6 +85,16 @@ config PMW3610_ACCEL_SPEED_CENTER_X100
       Movement speed at which the gain reaches halfway between the
       low-speed gain and the maximum gain.
 
+config PMW3610_ACCEL_EXPONENT
+    int "Curve exponent (steepness) of the gain curve"
+    default 2
+    range 1 4
+    help
+      The gain curve is s = v^n / (v^n + c^n). A larger exponent
+      keeps the gain low for longer and makes it rise more sharply
+      around and above the center speed, so only genuinely fast
+      movements reach the maximum gain.
+
 endif # PMW3610_ACCELERATION
 
 choice
