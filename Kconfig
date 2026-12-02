@@ -95,6 +95,23 @@ config PMW3610_ACCEL_EXPONENT
       around and above the center speed, so only genuinely fast
       movements reach the maximum gain.
 
+config PMW3610_ACCEL_BOOST_X100
+    int "Extra top-end boost gain, multiplied by 100 (0 = disabled)"
+    default 0
+    range 0 200
+    help
+      Additional gain that only kicks in at very high movement
+      speeds, on top of the main curve. It follows its own steep
+      curve (exponent 4) around the boost center speed, so low and
+      mid speeds are left exactly as the main curve defines them.
+
+config PMW3610_ACCEL_BOOST_CENTER_X100
+    int "Boost center speed in counts/ms, multiplied by 100 (400 = 4.00)"
+    default 400
+    help
+      Movement speed at which the top-end boost reaches half of its
+      configured value.
+
 endif # PMW3610_ACCELERATION
 
 choice
