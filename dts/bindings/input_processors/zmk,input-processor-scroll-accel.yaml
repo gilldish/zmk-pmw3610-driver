@@ -23,3 +23,5 @@ properties:
   center-x100:
     type: int
     required: true
+  rate-mode:
+    type: boolean
