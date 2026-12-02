@@ -579,7 +579,7 @@ static enum pixart_input_mode get_input_mode_for_current_layer(const struct devi
 
 #ifdef CONFIG_PMW3610_ACCELERATION
 /* Speed-based gain for MOVE mode.
- * gain = low + (max - low) * s, where s = v^2 / (v^2 + c^2) is a smooth
+ * gain = low + (max - low) * s, where s = v^n / (v^n + c^n) is a smooth
  * 0..1 curve of the movement speed v (counts/ms, x100) around the
  * configured center speed c. Fractional remainders are carried over
  * per axis so no movement is lost at low gains. */
@@ -595,10 +595,13 @@ static void pmw3610_apply_acceleration(struct pixart_data *data, int16_t *px, in
         gain_x100 = CONFIG_PMW3610_ACCEL_LOW_GAIN_X100;
     } else {
         int32_t speed_x100 = (int32_t)((abs(*px) + abs(*py)) * 100 / dt);
-        int64_t v2 = (int64_t)speed_x100 * speed_x100;
-        int64_t c = CONFIG_PMW3610_ACCEL_SPEED_CENTER_X100;
-        int64_t c2 = c * c;
-        int32_t s_x10000 = (int32_t)(v2 * 10000 / (v2 + c2));
+        int64_t vn = speed_x100;
+        int64_t cn = CONFIG_PMW3610_ACCEL_SPEED_CENTER_X100;
+        for (int i = 1; i < CONFIG_PMW3610_ACCEL_EXPONENT; i++) {
+            vn *= speed_x100;
+            cn *= CONFIG_PMW3610_ACCEL_SPEED_CENTER_X100;
+        }
+        int32_t s_x10000 = (int32_t)(vn * 10000 / (vn + cn));
         gain_x100 = CONFIG_PMW3610_ACCEL_LOW_GAIN_X100 +
                     (CONFIG_PMW3610_ACCEL_MAX_GAIN_X100 - CONFIG_PMW3610_ACCEL_LOW_GAIN_X100) *
                         s_x10000 / 10000;
