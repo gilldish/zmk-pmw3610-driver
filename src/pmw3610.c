@@ -577,6 +577,48 @@ static enum pixart_input_mode get_input_mode_for_current_layer(const struct devi
     return MOVE;
 }
 
+#ifdef CONFIG_PMW3610_ACCELERATION
+/* Speed-based gain for MOVE mode.
+ * gain = low + (max - low) * s, where s = v^2 / (v^2 + c^2) is a smooth
+ * 0..1 curve of the movement speed v (counts/ms, x100) around the
+ * configured center speed c. Fractional remainders are carried over
+ * per axis so no movement is lost at low gains. */
+static void pmw3610_apply_acceleration(struct pixart_data *data, int16_t *px, int16_t *py) {
+    int64_t now = k_uptime_get();
+    int64_t dt = (data->accel_last_time == 0) ? 0 : now - data->accel_last_time;
+    data->accel_last_time = now;
+
+    int32_t gain_x100;
+    if (dt <= 0 || dt > 100) {
+        /* No reliable speed sample (first report after a pause):
+         * fall back to the low-speed gain. */
+        gain_x100 = CONFIG_PMW3610_ACCEL_LOW_GAIN_X100;
+    } else {
+        int32_t speed_x100 = (int32_t)((abs(*px) + abs(*py)) * 100 / dt);
+        int64_t v2 = (int64_t)speed_x100 * speed_x100;
+        int64_t c = CONFIG_PMW3610_ACCEL_SPEED_CENTER_X100;
+        int64_t c2 = c * c;
+        int32_t s_x10000 = (int32_t)(v2 * 10000 / (v2 + c2));
+        gain_x100 = CONFIG_PMW3610_ACCEL_LOW_GAIN_X100 +
+                    (CONFIG_PMW3610_ACCEL_MAX_GAIN_X100 - CONFIG_PMW3610_ACCEL_LOW_GAIN_X100) *
+                        s_x10000 / 10000;
+    }
+
+    int32_t tx = *px * gain_x100 + data->accel_rem_x;
+    int32_t ty = *py * gain_x100 + data->accel_rem_y;
+    *px = (int16_t)(tx / 100);
+    *py = (int16_t)(ty / 100);
+    data->accel_rem_x = tx % 100;
+    data->accel_rem_y = ty % 100;
+}
+
+static void pmw3610_reset_acceleration(struct pixart_data *data) {
+    data->accel_last_time = 0;
+    data->accel_rem_x = 0;
+    data->accel_rem_y = 0;
+}
+#endif /* CONFIG_PMW3610_ACCELERATION */
+
 static int pmw3610_report_data(const struct device *dev) {
     struct pixart_data *data = dev->data;
     uint8_t buf[PMW3610_BURST_SIZE];
@@ -689,6 +731,18 @@ static int pmw3610_report_data(const struct device *dev) {
 
     if (x != 0 || y != 0) {
         if (input_mode != SCROLL) {
+#ifdef CONFIG_PMW3610_ACCELERATION
+            if (input_mode == MOVE) {
+                pmw3610_apply_acceleration(data, &x, &y);
+            } else {
+                /* SNIPE stays unaccelerated; drop stale state so the
+                 * next MOVE report starts clean. */
+                pmw3610_reset_acceleration(data);
+            }
+            if (x == 0 && y == 0) {
+                return err;
+            }
+#endif
             input_report_rel(dev, INPUT_REL_X, x, false, K_FOREVER);
             input_report_rel(dev, INPUT_REL_Y, y, true, K_FOREVER);
         } else {
