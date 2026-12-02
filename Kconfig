@@ -55,6 +55,38 @@ config PMW3610_SCROLL_TICK
     help
       Scroll tick value.
 
+config PMW3610_ACCELERATION
+    bool "Speed-based pointer acceleration (MOVE mode only)"
+    default n
+    help
+      Apply a speed-based gain curve to X/Y movement reports in MOVE
+      mode. The gain interpolates between the low-speed gain and the
+      maximum gain following a smooth (Hill) curve of the movement
+      speed. SNIPE and SCROLL modes are not accelerated. Fractional
+      remainders are carried over between reports so slow movements
+      are not lost.
+
+if PMW3610_ACCELERATION
+
+config PMW3610_ACCEL_MAX_GAIN_X100
+    int "Maximum gain, multiplied by 100 (140 = 1.40x)"
+    default 140
+    range 100 400
+
+config PMW3610_ACCEL_LOW_GAIN_X100
+    int "Low-speed gain, multiplied by 100 (100 = 1.00x)"
+    default 100
+    range 10 400
+
+config PMW3610_ACCEL_SPEED_CENTER_X100
+    int "Curve center speed in counts/ms, multiplied by 100 (100 = 1.00)"
+    default 100
+    help
+      Movement speed at which the gain reaches halfway between the
+      low-speed gain and the maximum gain.
+
+endif # PMW3610_ACCELERATION
+
 choice
     prompt "Select PMW3610's polling rate"
     default PMW3610_POLLING_RATE_250
