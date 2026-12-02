@@ -32,6 +32,12 @@ struct pixart_data {
     int16_t last_y;
 #endif
 
+#ifdef CONFIG_PMW3610_ACCELERATION
+    int64_t accel_last_time;
+    int32_t accel_rem_x;
+    int32_t accel_rem_y;
+#endif
+
     // motion interrupt isr
     struct gpio_callback irq_gpio_cb;
     // the work structure holding the trigger job
