@@ -605,6 +605,18 @@ static void pmw3610_apply_acceleration(struct pixart_data *data, int16_t *px, in
         gain_x100 = CONFIG_PMW3610_ACCEL_LOW_GAIN_X100 +
                     (CONFIG_PMW3610_ACCEL_MAX_GAIN_X100 - CONFIG_PMW3610_ACCEL_LOW_GAIN_X100) *
                         s_x10000 / 10000;
+#if CONFIG_PMW3610_ACCEL_BOOST_X100 > 0
+        /* Top-end boost: steep (exponent 4) curve around its own
+         * center speed, added on top of the main curve. */
+        int64_t bn = speed_x100;
+        int64_t bc = CONFIG_PMW3610_ACCEL_BOOST_CENTER_X100;
+        for (int i = 1; i < 4; i++) {
+            bn *= speed_x100;
+            bc *= CONFIG_PMW3610_ACCEL_BOOST_CENTER_X100;
+        }
+        int32_t bs_x10000 = (int32_t)(bn * 10000 / (bn + bc));
+        gain_x100 += CONFIG_PMW3610_ACCEL_BOOST_X100 * bs_x10000 / 10000;
+#endif
     }
 
     int32_t tx = *px * gain_x100 + data->accel_rem_x;
